@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # MCP Server for AI Pentest Coordination
+  mcp-server:
+    build: .
+    container_name: ai-pentest-mcp
+    environment:
+      - LM_STUDIO_ENDPOINT=${LM_STUDIO_ENDPOINT:-http://host.docker.internal:1234/v1/chat/completions}
+      - LM_STUDIO_API_KEY=${LM_STUDIO_API_KEY:-lm-studio}
+      - LM_STUDIO_MODEL=${LM_STUDIO_MODEL:-local-model}
+      - SESSION_STORAGE=${SESSION_STORAGE:-memory}
+    volumes:
+      - ./results:/app/results
+      - ./logs:/app/logs
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - pentest-network
+
+  # n8n for workflow orchestration
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: ai-pentest-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=${N8N_USER:-admin}
+      - N8N_BASIC_AUTH_PASSWORD=${N8N_PASSWORD:-changeme}
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - WEBHOOK_URL=http://n8n:5678/
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n-workflow-improved.json:/home/node/.n8n/workflows/ai-pentest.json
+    restart: unless-stopped
+    networks:
+      - pentest-network
+
+  # Redis for session storage (optional, for production)
+  redis:
+    image: redis:7-alpine
+    container_name: ai-pentest-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - pentest-network
+    command: redis-server --appendonly yes
+
+volumes:
+  n8n_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  pentest-network:
+    driver: bridge

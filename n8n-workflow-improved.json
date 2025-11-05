@@ -1,0 +1,276 @@
+{
+  "name": "AI Pentest Coordinator - Professional MCP Integration",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-pentest-webhook",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook-node",
+      "name": "Discord Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 400],
+      "webhookId": "ai-pentest-coordinator"
+    },
+    {
+      "parameters": {
+        "functionCode": "const body = $input.item.json.body;\n\nif (body.type === 1) {\n  return [{json: {type: 1}}];\n}\n\nif (body.type === 2) {\n  const command = body.data.name;\n  const options = body.data.options || [];\n  const userId = body.member?.user?.id || body.user?.id;\n  const channelId = body.channel_id;\n  const token = body.token;\n  const guildId = body.guild_id;\n  \n  let target = '';\n  let scope = 'comprehensive';\n  let style = 'autonomous';\n  let expertise = 'advanced';\n  \n  for (const opt of options) {\n    if (opt.name === 'target') target = opt.value;\n    if (opt.name === 'scope') scope = opt.value;\n    if (opt.name === 'style') style = opt.value;\n    if (opt.name === 'expertise') expertise = opt.value;\n  }\n  \n  return [{json: {\n    command, \n    target, \n    scope, \n    style,\n    expertise,\n    userId, \n    channelId, \n    guildId,\n    interactionToken: token, \n    timestamp: new Date().toISOString()\n  }}];\n}\n\nthrow new Error('Unknown Discord interaction type');"
+      },
+      "id": "parse-command-node",
+      "name": "Parse Discord Command",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.command}}",
+              "operation": "equals",
+              "value2": "aipentest"
+            }
+          ]
+        }
+      },
+      "id": "validate-command-node",
+      "name": "Validate Command",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 400]
+    },
+    {
+      "parameters": {
+        "url": "=https://discord.com/api/v10/webhooks/{{$node[\"Parse Discord Command\"].json.interactionToken}}",
+        "options": {},
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "=🤖 **AI Pentest Coordinator - Professional Mode**\\n\\n**Target:** `{{$json.target}}`\\n**Scope:** {{$json.scope}}\\n**Style:** {{$json.style}}\\n**Expertise:** {{$json.expertise}}\\n\\n⚡ Initializing MCP server and AI coordination..."
+            }
+          ]
+        }
+      },
+      "id": "ack-node",
+      "name": "Send Acknowledgment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [900, 200],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "command": "cd /home/user/workflow.json && node dist/index.js",
+        "functionCode": "const input = JSON.stringify({\n  jsonrpc: '2.0',\n  id: 1,\n  method: 'tools/call',\n  params: {\n    name: 'create_pentest_session',\n    arguments: {\n      target: $node[\"Parse Discord Command\"].json.target,\n      scope: $node[\"Parse Discord Command\"].json.scope,\n      style: $node[\"Parse Discord Command\"].json.style,\n      expertise: $node[\"Parse Discord Command\"].json.expertise\n    }\n  }\n});\n\nreturn input;"
+      },
+      "id": "mcp-create-session",
+      "name": "MCP: Create Session",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [900, 400],
+      "notes": "Calls MCP server to create pentest session"
+    },
+    {
+      "parameters": {
+        "functionCode": "const response = JSON.parse($input.item.json.stdout || '{}');\nconst result = JSON.parse(response.result?.content?.[0]?.text || '{}');\n\nreturn [{json: {\n  ...result,\n  channelId: $node[\"Parse Discord Command\"].json.channelId,\n  interactionToken: $node[\"Parse Discord Command\"].json.interactionToken\n}}];"
+      },
+      "id": "parse-session-response",
+      "name": "Parse Session Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1120, 400]
+    },
+    {
+      "parameters": {
+        "command": "cd /home/user/workflow.json && node dist/index.js",
+        "functionCode": "const input = JSON.stringify({\n  jsonrpc: '2.0',\n  id: 2,\n  method: 'tools/call',\n  params: {\n    name: 'get_ai_coordination_plan',\n    arguments: {\n      sessionId: $node[\"Parse Session Response\"].json.sessionId\n    }\n  }\n});\n\nreturn input;"
+      },
+      "id": "mcp-get-plan",
+      "name": "MCP: Get AI Plan",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1340, 400],
+      "notes": "Calls MCP server to generate AI coordination plan"
+    },
+    {
+      "parameters": {
+        "functionCode": "const response = JSON.parse($input.item.json.stdout || '{}');\nconst result = JSON.parse(response.result?.content?.[0]?.text || '{}');\nconst plan = result.plan;\n\nconst formattedMessage = `## 🧠 AI COORDINATION PLAN GENERATED\\n\\n### 📊 TARGET ANALYSIS\\n**Target:** ${plan.analysis.target_assessment}\\n**Attack Surface:** ${plan.analysis.attack_surface}\\n**Risk Level:** ${plan.analysis.risk_level}\\n\\n### 🎯 METHODOLOGY\\n**Framework:** ${plan.methodology.framework}\\n**Duration:** ${plan.methodology.estimated_duration}\\n**Phases:** ${plan.methodology.phases.join(' → ')}\\n\\n### 🔍 FIRST PHASE: RECONNAISSANCE\\n**Objective:** ${plan.phase_details.reconnaissance.objective}\\n\\n**AI-Suggested Commands:**\\n${plan.phase_details.reconnaissance.suggested_commands.map((cmd, i) => \n  `**${i + 1}. ${cmd.tool.toUpperCase()}** (Priority: ${cmd.priority})\\n\\`\\`\\`bash\\n${cmd.command}\\n\\`\\`\\`\\n**Purpose:** ${cmd.purpose}\\n**Expected:** ${cmd.expected_output}\\n**Analysis:** ${cmd.analysis_notes}\\n`\n).join('\\n')}\\n\\n### 📚 EDUCATION\\n${plan.phase_details.reconnaissance.education}\\n\\n### ⚙️ NEXT STEPS\\nUse \\`/execute-command\\` to start testing or \\`/get-next-action\\` for AI guidance.`;\n\nreturn [{json: {\n  ...result,\n  formattedMessage,\n  channelId: $node[\"Parse Session Response\"].json.channelId\n}}];"
+      },
+      "id": "format-plan",
+      "name": "Format AI Plan",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1560, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://discord.com/api/v10/channels/{{$json.channelId}}/messages",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{$json.formattedMessage}}"
+            }
+          ]
+        },
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bot {{$env.DISCORD_BOT_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "id": "send-plan",
+      "name": "Send AI Plan to Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1780, 400]
+    },
+    {
+      "parameters": {
+        "command": "cd /home/user/workflow.json && node dist/index.js",
+        "functionCode": "const input = JSON.stringify({\n  jsonrpc: '2.0',\n  id: 3,\n  method: 'tools/call',\n  params: {\n    name: 'get_next_action',\n    arguments: {\n      sessionId: $node[\"Format AI Plan\"].json.sessionId\n    }\n  }\n});\n\nreturn input;"
+      },
+      "id": "mcp-get-next-action",
+      "name": "MCP: Get Next Action",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [2000, 400],
+      "notes": "Get immediate next action from AI"
+    },
+    {
+      "parameters": {
+        "functionCode": "const response = JSON.parse($input.item.json.stdout || '{}');\nconst result = JSON.parse(response.result?.content?.[0]?.text || '{}');\nconst nextAction = result.nextAction;\n\nconst actionMessage = `## ⚡ IMMEDIATE ACTION RECOMMENDED\\n\\n**Action:** ${nextAction.action}\\n**Priority:** ${nextAction.priority.toUpperCase()}\\n\\n**Command to Execute:**\\n\\`\\`\\`bash\\n${nextAction.command}\\n\\`\\`\\`\\n\\n**Reasoning:** ${nextAction.reasoning}\\n\\n**Expected Output:** ${nextAction.expected_output}\\n\\n**Analysis Tips:** ${nextAction.analysis_tips}\\n\\n**Next Phase Trigger:** ${nextAction.next_phase_trigger}\\n\\n---\\n\\n📋 **Commands:**\\n• \\`/submit-results [output]\\` - Submit command results for AI analysis\\n• \\`/get-next-step\\` - Get next recommendation\\n• \\`/session-status\\` - Check session status`;\n\nreturn [{json: {\n  ...result,\n  actionMessage,\n  channelId: $node[\"Format AI Plan\"].json.channelId,\n  sessionId: result.sessionId\n}}];"
+      },
+      "id": "format-action",
+      "name": "Format Next Action",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [2220, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://discord.com/api/v10/channels/{{$json.channelId}}/messages",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{$json.actionMessage}}"
+            }
+          ]
+        },
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bot {{$env.DISCORD_BOT_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "id": "send-action",
+      "name": "Send Next Action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [2440, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://discord.com/api/v10/channels/{{$json.channelId}}/messages",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "=✅ **AI Pentest Coordinator Ready**\\n\\nSession: `{{$json.sessionId}}`\\n\\n🤖 MCP Server: Active\\n🧠 LM Studio: Connected\\n📡 Real-time Coordination: Enabled\\n\\n**Ready for your commands!**"
+            }
+          ]
+        },
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bot {{$env.DISCORD_BOT_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "id": "final-status",
+      "name": "Send Ready Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [2660, 400]
+    }
+  ],
+  "connections": {
+    "Discord Webhook Trigger": {
+      "main": [[{"node": "Parse Discord Command", "type": "main", "index": 0}]]
+    },
+    "Parse Discord Command": {
+      "main": [[{"node": "Validate Command", "type": "main", "index": 0}]]
+    },
+    "Validate Command": {
+      "main": [[
+        {"node": "Send Acknowledgment", "type": "main", "index": 0},
+        {"node": "MCP: Create Session", "type": "main", "index": 0}
+      ]]
+    },
+    "MCP: Create Session": {
+      "main": [[{"node": "Parse Session Response", "type": "main", "index": 0}]]
+    },
+    "Parse Session Response": {
+      "main": [[{"node": "MCP: Get AI Plan", "type": "main", "index": 0}]]
+    },
+    "MCP: Get AI Plan": {
+      "main": [[{"node": "Format AI Plan", "type": "main", "index": 0}]]
+    },
+    "Format AI Plan": {
+      "main": [[{"node": "Send AI Plan to Discord", "type": "main", "index": 0}]]
+    },
+    "Send AI Plan to Discord": {
+      "main": [[{"node": "MCP: Get Next Action", "type": "main", "index": 0}]]
+    },
+    "MCP: Get Next Action": {
+      "main": [[{"node": "Format Next Action", "type": "main", "index": 0}]]
+    },
+    "Format Next Action": {
+      "main": [[{"node": "Send Next Action", "type": "main", "index": 0}]]
+    },
+    "Send Next Action": {
+      "main": [[{"node": "Send Ready Status", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["ai-pentest", "mcp-integration", "professional"],
+  "triggerCount": 0,
+  "updatedAt": "2025-01-01T12:00:00.000Z",
+  "versionId": "2.0-professional"
+}

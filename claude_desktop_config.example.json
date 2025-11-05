@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "ai-pentest-coordinator": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/workflow.json/dist/index.js"
+      ],
+      "env": {
+        "LM_STUDIO_ENDPOINT": "http://localhost:1234/v1/chat/completions",
+        "LM_STUDIO_API_KEY": "lm-studio",
+        "LM_STUDIO_MODEL": "local-model"
+      }
+    }
+  }
+}
